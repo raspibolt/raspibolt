@@ -116,6 +116,7 @@ NOPASSWD
 logrotate
 nano
 htop
+rustup
 openssl
 qrencode
 scp
@@ -174,6 +175,7 @@ Fumadocs
 Umami
 Vagrantfile
 Quarto
+SatoshiTop
 
 # RaspiBolt
 [Rr]aspi[Bb]olt
