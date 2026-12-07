@@ -3,14 +3,146 @@ title: System overview
 description: Greet yourself on SSH login with a one-screen status dashboard of Bitcoin, Lightning, and system health.
 ---
 
-<Callout type="info" title="Migration in progress">
-This bonus page hasn't been rewritten for RaspiBolt v4 yet. The v3
-version still works, see the [original guide on GitHub](https://github.com/raspibolt/raspibolt/blob/v3-final/guide/bonus/raspberry-pi/system-overview.md)
-while we port it over.
-</Callout>
-
 The [raspibolt-pulse](https://github.com/raspibolt/raspibolt-pulse)
 script prints a dense, color-coded status overview on every SSH
-login, block height, channel balances, disk usage, memory, and
-service health all in one glance. It's the fastest way to confirm
-the node is healthy before you start tinkering.
+login: block height, channel balances, disk usage, memory, and
+service health in one glance. It's the fastest way to confirm the
+node is healthy before you start tinkering.
+
+![System overview on SSH login](/images/bonus_system-overview.png)
+
+## Requirements
+
+- [Bitcoin client](/docs/bitcoin/bitcoin-client) running
+- Optional: [Electrum server](/docs/bitcoin/electrum-server),
+  [Blockchain explorer](/docs/bitcoin/blockchain-explorer),
+  [Lightning client](/docs/lightning/lightning-client) and
+  [web app](/docs/lightning/web-app). The script shows each service it
+  finds and skips the rest.
+
+The script runs as `admin` without root privileges. It reads Bitcoin
+Core and LND through the `bitcoin` and `lnd` groups that the main
+guide already added `admin` to.
+
+<Callout type="info" title="Outgoing requests on login">
+To flag available updates, the script asks the GitHub API for the
+latest release of each service it finds, over clearnet, on every run.
+</Callout>
+
+## Install
+
+1. As `admin`, install the tools the script uses:
+
+   ```bash
+   sudo apt install jq netcat-openbsd git
+   ```
+
+2. Go to the temporary directory:
+
+   ```bash
+   cd /tmp
+   ```
+
+   Clone the script:
+
+   ```bash
+   git clone https://github.com/raspibolt/raspibolt-pulse
+   ```
+
+   Enter its directory:
+
+   ```bash
+   cd raspibolt-pulse
+   ```
+
+3. You're about to run this code on every login, so read it first.
+   Open the scripts and exit with `Ctrl-X`:
+
+   ```bash
+   nano --linenumbers *.sh
+   ```
+
+4. Install the helper scripts:
+
+   ```bash
+   sudo install -m 0755 -t /usr/local/bin get_LND_data.sh get_CLN_data.sh
+   ```
+
+   Install the main script under the name `raspibolt`:
+
+   ```bash
+   sudo install -m 0755 raspibolt-pulse-switch.sh /usr/local/bin/raspibolt
+   ```
+
+5. Go back to your home directory:
+
+   ```bash
+   cd
+   ```
+
+   Delete the source:
+
+   ```bash
+   rm -rf /tmp/raspibolt-pulse
+   ```
+
+6. Run it:
+
+   ```bash
+   raspibolt
+   ```
+
+## Show on login
+
+1. As `admin`, add the `raspibolt` command to the end of your
+   `.bashrc`:
+
+   ```bash
+   echo "raspibolt" >> ~/.bashrc
+   ```
+
+2. Log out and back in. The overview appears before the prompt. If
+   you're in a hurry, press `Ctrl-C` to skip it.
+
+## Upgrade
+
+Repeat [Install](#install). The `.bashrc` line stays as it is.
+
+## Uninstall
+
+<Callout type="warn" title="Removes the system overview">
+Run these commands only if you want to remove the script.
+</Callout>
+
+1. Open your `.bashrc`, delete the `raspibolt` line at the end, then
+   save and exit:
+
+   ```bash
+   nano ~/.bashrc
+   ```
+
+2. Delete the scripts:
+
+   ```bash
+   sudo rm /usr/local/bin/raspibolt /usr/local/bin/get_LND_data.sh /usr/local/bin/get_CLN_data.sh
+   ```
+
+## SatoshiTop: a live dashboard
+
+The overview above is a snapshot printed once per login. For a
+dashboard that keeps updating, use
+[SatoshiTop](/docs/bonus/raspberry-pi/satoshitop) (`satop`), an htop
+for Bitcoin. It shows CPU, RAM, disks, network, temperature and
+processes next to sync progress, fees, mempool, latest blocks and
+peers, refreshed live.
+
+![SatoshiTop dashboard](/images/bonus_satoshitop.png)
+
+- Runs in your SSH session, or full-time on a screen attached to the
+  Pi as a systemd service on `tty1`.
+- Reads Bitcoin Core over RPC with the `.cookie` file, like the script
+  above. It opens no port.
+- Built from source with a current Rust toolchain.
+
+The full install, configuration, and boot-service setup is on the
+[SatoshiTop](/docs/bonus/raspberry-pi/satoshitop) page.

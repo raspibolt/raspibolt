@@ -30,6 +30,12 @@ describe('remark-variables', () => {
     expect(out).toContain(`\`${versions.lnd}\``);
   });
 
+  it('resolves tokens in link URLs', () => {
+    const out = run('[Docs](https://example.com/tree/v%versions.lnd%/docs)');
+    expect(out).toContain(`(https://example.com/tree/v${versions.lnd}/docs)`);
+    expect(out).not.toContain('%versions.lnd%');
+  });
+
   it('throws on an unknown token so typos fail the build', () => {
     expect(() => run('Missing: %versions.does_not_exist%')).toThrow(
       /\[remark-variables\] unknown token/,

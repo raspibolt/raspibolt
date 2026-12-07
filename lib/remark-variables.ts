@@ -1,6 +1,6 @@
 /**
  * Remark plugin: resolves %versions.X%, %files.X%, and %urls.X% tokens at
- * build time — in text, inline code, and fenced code blocks.
+ * build time — in text, inline code, fenced code blocks, and link/image URLs.
  *
  * Contributors write:
  *   ```bash
@@ -15,7 +15,7 @@
  * version there and every page re-renders with the new string.
  */
 
-import type { Root, Text, InlineCode, Code } from 'mdast';
+import type { Root, Text, InlineCode, Code, Link, Image } from 'mdast';
 import { visit } from 'unist-util-visit';
 import { resolveToken } from './versions';
 
@@ -45,6 +45,8 @@ export function remarkVariables() {
         (node as InlineCode).value = replaceInValue((node as InlineCode).value);
       } else if (node.type === 'code') {
         (node as Code).value = replaceInValue((node as Code).value);
+      } else if (node.type === 'link' || node.type === 'image') {
+        (node as Link | Image).url = replaceInValue((node as Link | Image).url);
       }
     });
   };
