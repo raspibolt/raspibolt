@@ -1,0 +1,360 @@
+---
+title: SatoshiTop
+description: Terminal dashboard for your node, an htop for Bitcoin. Build it from source and show it over SSH or on a screen attached to the Pi.
+---
+
+[SatoshiTop](https://github.com/st3b1t/SatoshiTop) (`satop`) is a
+terminal dashboard for a Bitcoin full node, an htop for Bitcoin. One
+screen shows the system (CPU, RAM, disks, network, temperature,
+processes) and the node (sync progress, fees, mempool, latest blocks,
+peers). It runs in your SSH session, or full-time on a screen
+connected to the Pi.
+
+![SatoshiTop dashboard](/images/bonus_satoshitop.png)
+
+This guide builds SatoshiTop v%versions.satoshitop% from source.
+
+## Requirements
+
+- [Bitcoin client](/docs/bitcoin/bitcoin-client) running
+- ~1 GB free in your home directory for the Rust toolchain and ~1 GB
+  in `/tmp` for the build
+
+SatoshiTop only talks to Bitcoin Core over RPC on `127.0.0.1:8332`. It
+opens no port, so the firewall stays as it is.
+
+## Check RPC access
+
+SatoshiTop authenticates with the `.cookie` file of Bitcoin Core, the
+same way Electrs and BTC RPC Explorer do. The
+[Bitcoin client](/docs/bitcoin/bitcoin-client) guide makes the cookie
+readable by the `bitcoin` group and adds `admin` to it, so no new user
+or password is needed.
+
+As `admin`, check that you can read the cookie:
+
+```bash
+ls -l /data/bitcoin/.cookie
+```
+
+The mode should be `-rw-r-----` with owner `bitcoin` and group
+`bitcoin`:
+
+```text
+-rw-r----- 1 bitcoin bitcoin 75 Dec  7 10:12 /data/bitcoin/.cookie
+```
+
+## Install the Rust toolchain
+
+SatoshiTop needs Rust 1.88 or newer. Debian 13 Trixie ships Rust 1.85,
+so the `cargo` package used for Electrs is too old. Install a current
+toolchain with `rustup` for the `admin` user only.
+
+Install the build dependencies:
+
+```bash
+sudo apt install build-essential git
+```
+
+Install `rustup` with the minimal profile:
+
+```bash
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --no-modify-path
+```
+
+`--no-modify-path` keeps the toolchain out of your shell's `PATH`. The
+Debian `cargo` you use to build Electrs stays the default, and this
+guide calls the new toolchain by its full path, `~/.cargo/bin/cargo`.
+
+Check the Rust version:
+
+```bash
+~/.cargo/bin/rustc --version
+```
+
+It should report `1.88` or newer.
+
+## Build SatoshiTop
+
+1. Go to the temporary directory:
+
+   ```bash
+   cd /tmp
+   ```
+
+2. Clone the release:
+
+   ```bash
+   git clone --branch v%versions.satoshitop% https://github.com/st3b1t/SatoshiTop.git
+   ```
+
+   Enter the source directory:
+
+   ```bash
+   cd SatoshiTop
+   ```
+
+3. Compile it. This takes a few minutes on a Pi 5:
+
+   ```bash
+   ~/.cargo/bin/cargo build --release --locked
+   ```
+
+   The build ends with:
+
+   ```text
+   [...]
+      Compiling satoshitop v%versions.satoshitop% (/tmp/SatoshiTop)
+       Finished `release` profile [optimized] target(s) in 3m 12s
+   ```
+
+4. Install the binary:
+
+   ```bash
+   sudo install -m 0755 -o root -g root -t /usr/local/bin target/release/satop
+   ```
+
+5. Check the installed version:
+
+   ```bash
+   satop --version
+   ```
+
+   ```text
+   SatoshiTop v%versions.satoshitop% (<commit>) - by st3b1t
+   Bitcoin full node monitoring dashboard for terminal
+   https://github.com/st3b1t/SatoshiTop
+   ```
+
+6. Go back to your home directory:
+
+   ```bash
+   cd
+   ```
+
+   Delete the source code:
+
+   ```bash
+   rm -rf /tmp/SatoshiTop
+   ```
+
+<Callout type="info" title="Precompiled binaries">
+The [releases page](https://github.com/st3b1t/SatoshiTop/releases)
+also has a precompiled binary for the Pi, `%files.satoshitopArchive%`,
+with its `%files.satoshitopSha256%` file:
+
+```bash
+wget %urls.satoshitopDownload%
+```
+
+```bash
+wget %urls.satoshitopSha256%
+```
+
+The checksum only proves the download isn't corrupted, not who built
+it. Building from source is the RaspiBolt way.
+</Callout>
+
+## Configuration
+
+1. As `admin`, generate the configuration file `~/.satoprc`. It holds
+   every option, commented out, and is created with mode `0600`:
+
+   ```bash
+   satop --confgen
+   ```
+
+2. Open it:
+
+   ```bash
+   nano ~/.satoprc
+   ```
+
+3. Uncomment the `rpccookiefile` line and point it at the Bitcoin Core
+   cookie. Save and exit:
+
+   ```ini
+   rpccookiefile=/data/bitcoin/.cookie
+   ```
+
+## Run it
+
+As `admin`, start the dashboard in your SSH session:
+
+```bash
+satop
+```
+
+Press `q` to quit.
+
+To start with a single panel filling the terminal, for example the
+mempool on a small display, pass its name:
+
+```bash
+satop --show mempool
+```
+
+To draw the dashboard on the screen attached to the Pi from your SSH
+session, pass the console device. `satop` takes its size from it:
+
+```bash
+satop --tty /dev/tty1
+```
+
+<Callout type="info">
+For console permissions and small displays, see
+[Showing satop on the machine's console](https://github.com/st3b1t/SatoshiTop/blob/v%versions.satoshitop%/docs/console.md).
+</Callout>
+
+### Bash completion
+
+1. As `admin`, create the completion directory for your user:
+
+   ```bash
+   mkdir -p ~/.local/share/bash-completion/completions
+   ```
+
+2. Write the completion script:
+
+   ```bash
+   satop --completion > ~/.local/share/bash-completion/completions/satop
+   ```
+
+3. It takes effect in new sessions. To load it in the current one:
+
+   ```bash
+   source ~/.local/share/bash-completion/completions/satop
+   ```
+
+## Start at boot on the Pi's screen
+
+Skip this section if your Pi has no screen attached.
+
+SatoshiTop can replace the login prompt on the first console, `tty1`,
+the one a connected screen shows at boot. systemd opens the console as
+root and hands it to the service user, so `admin` needs no extra group.
+
+1. As `admin`, create the unit file:
+
+   ```bash
+   sudo nano /etc/systemd/system/satop.service
+   ```
+
+2. Paste:
+
+   ```ini
+   # RaspiBolt: systemd unit for SatoshiTop
+   # /etc/systemd/system/satop.service
+
+   [Unit]
+   Description=SatoshiTop dashboard on the console
+   After=network-online.target bitcoind.service
+   Wants=network-online.target
+   Conflicts=getty@tty1.service
+   After=getty@tty1.service
+
+   [Service]
+   User=admin
+   Environment=TERM=linux
+   ExecStart=/usr/local/bin/satop
+   StandardInput=tty
+   StandardOutput=tty
+   TTYPath=/dev/tty1
+   TTYReset=yes
+   TTYVHangup=yes
+   Restart=always
+   RestartSec=5
+
+   [Install]
+   WantedBy=multi-user.target
+   ```
+
+   `Conflicts=getty@tty1.service` stops the login prompt on `tty1`,
+   which would otherwise read the same keyboard. This unit is
+   [`scripts/satop.service`](https://github.com/st3b1t/SatoshiTop/blob/v%versions.satoshitop%/scripts/satop.service)
+   from the SatoshiTop repository with `User=admin`; its comments cover
+   other options, like a machine-wide configuration file.
+
+3. Reload systemd so it sees the new unit:
+
+   ```bash
+   sudo systemctl daemon-reload
+   ```
+
+   Enable the service so it starts on boot:
+
+   ```bash
+   sudo systemctl enable satop
+   ```
+
+   Start it now:
+
+   ```bash
+   sudo systemctl start satop
+   ```
+
+<Callout type="info" title="Getting the login prompt back">
+With `Restart=always` the dashboard comes back five seconds after you
+press `q`. To get the login prompt back, stop the service with
+`sudo systemctl stop satop`, then start the prompt with
+`sudo systemctl start getty@tty1`.
+</Callout>
+
+## Upgrade
+
+1. Update the Rust toolchain:
+
+   ```bash
+   ~/.cargo/bin/rustup update
+   ```
+
+2. Repeat [Build SatoshiTop](#build-satoshitop), cloning the new
+   release tag in place of `v%versions.satoshitop%`.
+
+3. If you set up the boot service, restart it:
+
+   ```bash
+   sudo systemctl restart satop
+   ```
+
+## Uninstall
+
+<Callout type="warn" title="Removes SatoshiTop">
+Run these commands only if you want to remove SatoshiTop.
+</Callout>
+
+1. If you set up the boot service, stop and disable it:
+
+   ```bash
+   sudo systemctl disable --now satop
+   ```
+
+   Delete the unit file:
+
+   ```bash
+   sudo rm /etc/systemd/system/satop.service
+   ```
+
+   Reload systemd:
+
+   ```bash
+   sudo systemctl daemon-reload
+   ```
+
+2. Delete the binary:
+
+   ```bash
+   sudo rm /usr/local/bin/satop
+   ```
+
+3. Delete the configuration file and the bash completion:
+
+   ```bash
+   rm -f ~/.satoprc ~/.local/share/bash-completion/completions/satop
+   ```
+
+4. If no other tool uses it, remove the `rustup` toolchain:
+
+   ```bash
+   ~/.cargo/bin/rustup self uninstall
+   ```
