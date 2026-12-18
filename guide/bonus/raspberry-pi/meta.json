@@ -3,6 +3,7 @@
   "pages": [
     "index",
     "system-overview",
+    "satoshitop",
     "aliases",
     "command-line",
     "homer",

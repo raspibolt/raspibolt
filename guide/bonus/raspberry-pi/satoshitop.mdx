@@ -1,0 +1,366 @@
+---
+title: SatoshiTop
+description: Terminal dashboard for your node, an htop for Bitcoin. Install the precompiled binary and show it over SSH or on a screen attached to the Pi.
+---
+
+[SatoshiTop](https://github.com/st3b1t/SatoshiTop) (`satop`) is a
+terminal dashboard for a Bitcoin full node, an htop for Bitcoin. One
+screen shows the system (CPU, RAM, disks, network, temperature,
+processes) and the node (sync progress, fees, mempool, latest blocks,
+peers). An optional page shows the state of your Electrum server. It
+runs in your SSH session, or full-time on a screen connected to the Pi.
+
+![SatoshiTop dashboard](/images/bonus_satoshitop.png)
+
+This guide installs the precompiled binary of SatoshiTop
+v%versions.satoshitop% for the Pi.
+
+## Requirements
+
+- [Bitcoin client](/docs/bitcoin/bitcoin-client) running
+- Optional, for the Electrum page: an Electrum server, such as
+  [Fulcrum](/docs/bonus/bitcoin/fulcrum)
+
+SatoshiTop only talks to Bitcoin Core over RPC on `127.0.0.1:8332`, and
+to the Electrum server on its TCP port if you turn on the Electrum
+page. It opens no port, so the firewall stays as it is.
+
+## Check RPC access
+
+SatoshiTop authenticates with the `.cookie` file of Bitcoin Core, the
+same way Electrs and BTC RPC Explorer do. The
+[Bitcoin client](/docs/bitcoin/bitcoin-client) guide makes the cookie
+readable by the `bitcoin` group and adds `admin` to it, so no new user
+or password is needed.
+
+As `admin`, check that you can read the cookie:
+
+```bash
+ls -l /data/bitcoin/.cookie
+```
+
+The mode should be `-rw-r-----` with owner `bitcoin` and group
+`bitcoin`:
+
+```text
+-rw-r----- 1 bitcoin bitcoin 75 Dec  7 10:12 /data/bitcoin/.cookie
+```
+
+## Install SatoshiTop
+
+1. As `admin`, go to the temporary directory:
+
+   ```bash
+   cd /tmp
+   ```
+
+2. Download the precompiled binary for the Pi (64-bit ARM):
+
+   ```bash
+   wget %urls.satoshitopDownload%
+   ```
+
+   Download the checksum file of the same release:
+
+   ```bash
+   wget %urls.satoshitopSha256%
+   ```
+
+3. Check that the checksum of the archive matches the one in
+   `%files.satoshitopSha256%`:
+
+   ```bash
+   sha256sum --ignore-missing --check %files.satoshitopSha256%
+   ```
+
+   ```text
+   %files.satoshitopArchive%: OK
+   ```
+
+   The checksum proves the download isn't corrupted. The release has
+   no signature, so it doesn't prove who built the binary.
+
+4. Extract the archive:
+
+   ```bash
+   tar -xzvf %files.satoshitopArchive%
+   ```
+
+   It holds the binary, its license and the systemd unit:
+
+   ```text
+   satop
+   satop.LICENSE
+   satop.service
+   ```
+
+5. Install the binary:
+
+   ```bash
+   sudo install -m 0755 -o root -g root -t /usr/local/bin satop
+   ```
+
+6. Check the installed version:
+
+   ```bash
+   satop --version
+   ```
+
+   ```text
+   SatoshiTop v%versions.satoshitop% (<commit>) - by st3b1t
+   Bitcoin full node monitoring dashboard for terminal
+   https://github.com/st3b1t/SatoshiTop
+   ```
+
+7. Delete the downloaded and extracted files:
+
+   ```bash
+   rm %files.satoshitopArchive% %files.satoshitopSha256% satop satop.LICENSE satop.service
+   ```
+
+<Callout type="info" title="Compile from source">
+To build SatoshiTop from source instead, follow
+[Compile from source](https://github.com/st3b1t/SatoshiTop/blob/v%versions.satoshitop%/docs/install.md#compile-from-source)
+in the documentation of the project.
+</Callout>
+
+## Configuration
+
+1. As `admin`, generate the configuration file `~/.satoprc`. It holds
+   every option, commented out, and is created with mode `0600`:
+
+   ```bash
+   satop --confgen
+   ```
+
+2. Open it:
+
+   ```bash
+   nano ~/.satoprc
+   ```
+
+3. Uncomment the `rpccookiefile` line and point it at the Bitcoin Core
+   cookie. Save and exit:
+
+   ```ini
+   rpccookiefile=/data/bitcoin/.cookie
+   ```
+
+### Electrum page (optional)
+
+The Electrum page shows the state of an Electrum server, such as
+[Fulcrum](/docs/bonus/bitcoin/fulcrum): whether it answers and how
+fast, its chain tip next to the one of Bitcoin Core, its fee estimates
+and mempool, and the other servers it knows.
+
+![SatoshiTop Electrum page](/images/bonus_satoshitop_electrum.png)
+
+<Callout type="info">
+For now SatoshiTop is compatible with version 1.6 of the Electrum
+protocol.
+</Callout>
+
+1. As `admin`, open the configuration file:
+
+   ```bash
+   nano ~/.satoprc
+   ```
+
+2. Uncomment the `electrumserver` line and set it to the host and plain
+   TCP port of your Electrum server, for example `127.0.0.1:50001` for
+   a server on the Pi:
+
+   ```ini
+   electrumserver=127.0.0.1:50001
+   ```
+
+3. At the end of the file, uncomment the `[pages]` line and set
+   `electrum` to `on`. Save and exit:
+
+   ```ini
+   [pages]
+   electrum = on
+   ```
+
+<Callout type="info">
+Only the plain TCP port works: SSL ports and onion addresses don't.
+More in
+[Electrum](https://github.com/st3b1t/SatoshiTop/blob/v%versions.satoshitop%/docs/electrum.md).
+</Callout>
+
+## Run it
+
+As `admin`, start the dashboard in your SSH session:
+
+```bash
+satop
+```
+
+The left and right arrow keys switch page, for example to the Electrum
+page if you turned it on. Press `q` to quit.
+
+To start with a single panel filling the terminal, for example the
+mempool on a small display, pass its name:
+
+```bash
+satop --show mempool
+```
+
+To start on the Electrum page:
+
+```bash
+satop --show electrum
+```
+
+To draw the dashboard on the screen attached to the Pi from your SSH
+session, pass the console device. `satop` takes its size from it:
+
+```bash
+satop --tty /dev/tty1
+```
+
+<Callout type="info">
+For console permissions and small displays, see
+[Showing satop on the machine's console](https://github.com/st3b1t/SatoshiTop/blob/v%versions.satoshitop%/docs/console.md).
+</Callout>
+
+### Bash completion
+
+1. As `admin`, create the completion directory for your user:
+
+   ```bash
+   mkdir -p ~/.local/share/bash-completion/completions
+   ```
+
+2. Write the completion script:
+
+   ```bash
+   satop --completion > ~/.local/share/bash-completion/completions/satop
+   ```
+
+3. It takes effect in new sessions. To load it in the current one:
+
+   ```bash
+   source ~/.local/share/bash-completion/completions/satop
+   ```
+
+## Start at boot on the Pi's screen
+
+Skip this section if your Pi has no screen attached.
+
+SatoshiTop can replace the login prompt on the first console, `tty1`,
+the one a connected screen shows at boot. systemd opens the console as
+root and hands it to the service user, so `admin` needs no extra group.
+
+1. As `admin`, create the unit file:
+
+   ```bash
+   sudo nano /etc/systemd/system/satop.service
+   ```
+
+2. Paste:
+
+   ```ini
+   # RaspiBolt: systemd unit for SatoshiTop
+   # /etc/systemd/system/satop.service
+
+   [Unit]
+   Description=SatoshiTop dashboard on the console
+   After=network-online.target bitcoind.service
+   Wants=network-online.target
+   Conflicts=getty@tty1.service
+   After=getty@tty1.service
+
+   [Service]
+   User=admin
+   Environment=TERM=linux
+   ExecStart=/usr/local/bin/satop
+   StandardInput=tty
+   StandardOutput=tty
+   TTYPath=/dev/tty1
+   TTYReset=yes
+   TTYVHangup=yes
+   Restart=always
+   RestartSec=5
+
+   [Install]
+   WantedBy=multi-user.target
+   ```
+
+   `Conflicts=getty@tty1.service` stops the login prompt on `tty1`,
+   which would otherwise read the same keyboard. This unit is
+   [`satop.service`](https://github.com/st3b1t/SatoshiTop/blob/v%versions.satoshitop%/scripts/satop.service)
+   of the release archive with `User=admin`; its comments cover other
+   options, like a machine-wide configuration file.
+
+3. Reload systemd so it sees the new unit:
+
+   ```bash
+   sudo systemctl daemon-reload
+   ```
+
+   Enable the service so it starts on boot:
+
+   ```bash
+   sudo systemctl enable satop
+   ```
+
+   Start it now:
+
+   ```bash
+   sudo systemctl start satop
+   ```
+
+<Callout type="info" title="Getting the login prompt back">
+With `Restart=always` the dashboard comes back five seconds after you
+press `q`. To get the login prompt back, stop the service with
+`sudo systemctl stop satop`, then start the prompt with
+`sudo systemctl start getty@tty1`.
+</Callout>
+
+## Upgrade
+
+1. Repeat [Install SatoshiTop](#install-satoshitop) with the archive
+   and the `%files.satoshitopSha256%` file of the new release.
+
+2. If you set up the boot service, restart it:
+
+   ```bash
+   sudo systemctl restart satop
+   ```
+
+## Uninstall
+
+<Callout type="warn" title="Removes SatoshiTop">
+Run these commands only if you want to remove SatoshiTop.
+</Callout>
+
+1. If you set up the boot service, stop and disable it:
+
+   ```bash
+   sudo systemctl disable --now satop
+   ```
+
+   Delete the unit file:
+
+   ```bash
+   sudo rm /etc/systemd/system/satop.service
+   ```
+
+   Reload systemd:
+
+   ```bash
+   sudo systemctl daemon-reload
+   ```
+
+2. Delete the binary:
+
+   ```bash
+   sudo rm /usr/local/bin/satop
+   ```
+
+3. Delete the configuration file and the bash completion:
+
+   ```bash
+   rm -f ~/.satoprc ~/.local/share/bash-completion/completions/satop
+   ```
